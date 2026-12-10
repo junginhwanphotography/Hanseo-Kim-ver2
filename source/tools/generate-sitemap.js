@@ -18,8 +18,10 @@ function isHiddenCollection(id) {
   return n === "WALL";
 }
 
+const { parseCollectionFolderName } = require("./photo-name");
+
 function displayName(id) {
-  return id && String(id).startsWith("_") ? String(id).slice(1) : String(id || "");
+  return parseCollectionFolderName(id).title || String(id || "");
 }
 
 async function siteUrl() {

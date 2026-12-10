@@ -58,9 +58,9 @@ function canon(id) {
   return String(id).normalize("NFC");
 }
 
-function readCreatedIndex() {
+function readCreatedIndex(fileName) {
   try {
-    const list = JSON.parse(fs.readFileSync(path.join(WEB, "collections.json"), "utf8"));
+    const list = JSON.parse(fs.readFileSync(path.join(WEB, fileName), "utf8"));
     const index = new Map();
     if (!Array.isArray(list)) return index;
     list.forEach((item, order) => {
@@ -278,10 +278,12 @@ function readContact() {
 }
 
 function buildCatalog() {
-  const createdIndex = readCreatedIndex();
+  const createdIndex = readCreatedIndex("collections.json");
+  const booksIndex = readCreatedIndex("books.json");
   return {
     recent: mergeRecent(createdIndex),
-    books: listProjects(BOOKS_DIR, "books-and-printed-work", createdIndex).map(
+    // Books order is fixed by books.json createdAt (folder creation), not mtime.
+    books: listProjects(BOOKS_DIR, "books-and-printed-work", booksIndex).map(
       ({ created, order, ...project }) => project
     ),
     contact: readContact(),

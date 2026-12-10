@@ -753,17 +753,31 @@
         }
       }
 
-      // 컬렉션 제목: `2025_Title` → Title. `_` pin prefix만 있으면 제거.
-      function displayName(id) {
+      // 컬렉션 제목: `Title_2025` → Title. Legacy `2025_Title`도 허용. `_` pin만 제거.
+      function displayParts(id) {
         const raw = String(id || "").normalize("NFC");
-        const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
-        if (match) return match[2].trim() || raw;
-        return raw.startsWith("_") ? raw.slice(1) : raw;
+        const plain = raw.startsWith("_") ? raw.slice(1) : raw;
+        let match = plain.match(/^(.+)_(\d{4}(?:\s*[-–—]\s*\d{4})?)$/u);
+        if (match && !/^\d{4}(?:\s*[-–—]\s*\d{4})?$/.test(match[1].trim())) {
+          return {
+            year: match[2].replace(/\s*[-–—]\s*/g, "-"),
+            title: match[1].trim() || plain,
+          };
+        }
+        match = plain.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+        if (match) {
+          return {
+            year: match[1].replace(/\s*[-–—]\s*/g, "-"),
+            title: match[2].trim() || plain,
+          };
+        }
+        return { year: "", title: plain };
+      }
+      function displayName(id) {
+        return displayParts(id).title;
       }
       function displayYear(id) {
-        const raw = String(id || "").normalize("NFC");
-        const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
-        return match ? match[1].replace(/\s*[-–—]\s*/g, "-") : "";
+        return displayParts(id).year;
       }
       function setHeadMeta(attr, key, value) {
         const selector = attr === "property" ? `meta[property="${key}"]` : `meta[name="${key}"]`;

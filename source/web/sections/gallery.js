@@ -1,9 +1,26 @@
 (function () {
-  function collectionTitleOf(id) {
+  function collectionPartsOf(id) {
     const raw = String(id || "").normalize("NFC").trim();
-    const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
-    if (match) return match[2].trim() || raw;
-    return raw.startsWith("_") ? raw.slice(1) : raw;
+    const plain = raw.startsWith("_") ? raw.slice(1) : raw;
+    let match = plain.match(/^(.+)_(\d{4}(?:\s*[-–—]\s*\d{4})?)$/u);
+    if (match && !/^\d{4}(?:\s*[-–—]\s*\d{4})?$/.test(match[1].trim())) {
+      return {
+        year: match[2].replace(/\s*[-–—]\s*/g, "-"),
+        title: match[1].trim() || plain,
+      };
+    }
+    match = plain.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+    if (match) {
+      return {
+        year: match[1].replace(/\s*[-–—]\s*/g, "-"),
+        title: match[2].trim() || plain,
+      };
+    }
+    return { year: "", title: plain };
+  }
+
+  function collectionTitleOf(id) {
+    return collectionPartsOf(id).title;
   }
 
   function makeBackLink(href, label) {
@@ -18,26 +35,35 @@
 
   function openPrints(root, project) {
     const images = project.images || [];
+    const parts = collectionPartsOf(project.id);
+    const titleText = parts.title || project.title || project.id || "";
+    const yearText = parts.year || project.year || "";
     root.replaceChildren();
     const article = document.createElement("article");
     article.className = "book-show";
     const caption = document.createElement("p");
     caption.className = "book-caption";
-    const lines = [project.title || project.id || ""];
-    if (project.text) lines.push(project.text);
-    lines.filter(Boolean).forEach((line, lineIndex) => {
-      String(line)
+    caption.appendChild(document.createTextNode(titleText));
+    if (yearText) {
+      caption.appendChild(document.createElement("br"));
+      const year = document.createElement("span");
+      year.className = "book-year";
+      year.textContent = yearText;
+      caption.appendChild(year);
+    }
+    if (project.text) {
+      String(project.text)
         .split("\n")
-        .forEach((part, partIndex) => {
-          if (lineIndex || partIndex) caption.appendChild(document.createElement("br"));
+        .forEach((part) => {
+          caption.appendChild(document.createElement("br"));
           caption.appendChild(document.createTextNode(part));
         });
-    });
+    }
     const frame = document.createElement("div");
     frame.className = "book-frame";
     const figure = document.createElement("figure");
     const img = document.createElement("img");
-    img.alt = project.title || "";
+    img.alt = titleText;
     img.decoding = "async";
     figure.appendChild(img);
     const prev = document.createElement("button");

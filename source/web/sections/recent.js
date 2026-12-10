@@ -1,18 +1,24 @@
 (function () {
-  /** Folder `2019_영월` → year + title. No prefix → title only. Never invent a year. */
+  /** Folder `영월_2019` → year + title. No year suffix → title only. Never invent a year. */
   function partsFromId(id) {
     const raw = String(id || "").normalize("NFC").trim();
-    const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+    const plain = raw.startsWith("_") ? raw.slice(1) : raw;
+    let match = plain.match(/^(.+)_(\d{4}(?:\s*[-–—]\s*\d{4})?)$/u);
+    if (match && !/^\d{4}(?:\s*[-–—]\s*\d{4})?$/.test(match[1].trim())) {
+      return {
+        year: match[2].replace(/\s*[-–—]\s*/g, "-"),
+        title: match[1].trim() || plain,
+      };
+    }
+    // Legacy `2019_영월`
+    match = plain.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
     if (match) {
       return {
         year: match[1].replace(/\s*[-–—]\s*/g, "-"),
-        title: match[2].trim() || raw,
+        title: match[2].trim() || plain,
       };
     }
-    return {
-      year: "",
-      title: raw.startsWith("_") ? raw.slice(1) : raw,
-    };
+    return { year: "", title: plain };
   }
 
   function list(root, projects) {

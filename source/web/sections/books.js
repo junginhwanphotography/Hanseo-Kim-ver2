@@ -1,4 +1,17 @@
 (function () {
+  /** Folder `영월_2019` → title only on the books index (year shows inside the book). */
+  function titleFromId(id) {
+    const raw = String(id || "").normalize("NFC").trim();
+    const plain = raw.startsWith("_") ? raw.slice(1) : raw;
+    let match = plain.match(/^(.+)_(\d{4}(?:\s*[-–—]\s*\d{4})?)$/u);
+    if (match && !/^\d{4}(?:\s*[-–—]\s*\d{4})?$/.test(match[1].trim())) {
+      return match[1].trim() || plain;
+    }
+    match = plain.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+    if (match) return match[2].trim() || plain;
+    return plain;
+  }
+
   function columnsFor(width) {
     if (width < 980) return 2;
     return 4;
@@ -52,8 +65,9 @@
           ? window.HanseoTags.coverFromImages(project.images)
           : project.images && project.images[0];
       const preview = coverThumbUrl(cover) || cover || "";
+      const displayTitle = titleFromId(project.id) || project.title || project.id;
       img.src = preview;
-      img.alt = project.title || project.id;
+      img.alt = displayTitle;
       img.decoding = "async";
       img.loading = "lazy";
       if (cover && preview !== cover) {
@@ -67,7 +81,7 @@
       const title = document.createElement("a");
       title.className = "book-title";
       title.href = thumb.href;
-      title.textContent = project.title || project.id;
+      title.textContent = displayTitle;
       item.append(thumb, title);
       board.appendChild(item);
       img.addEventListener("load", layout);

@@ -182,9 +182,14 @@
     const pin = ["레이아웃 테스트6", "레이아웃 테스트5", "레이아웃 테스트4"];
     function titleOf(project) {
       const raw = String((project && project.id) || "").normalize("NFC");
-      const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
-      if (match) return match[2].trim() || raw;
-      return raw.startsWith("_") ? raw.slice(1) : raw;
+      const plain = raw.startsWith("_") ? raw.slice(1) : raw;
+      let match = plain.match(/^(.+)_(\d{4}(?:\s*[-–—]\s*\d{4})?)$/u);
+      if (match && !/^\d{4}(?:\s*[-–—]\s*\d{4})?$/.test(match[1].trim())) {
+        return match[1].trim() || plain;
+      }
+      match = plain.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+      if (match) return match[2].trim() || plain;
+      return plain;
     }
     const byTitle = new Map();
     (projects || []).forEach((project) => {
@@ -291,7 +296,17 @@
 
     const project = route.id ? findProject(projects, route.id) : null;
     if (project) {
-      document.title = (project.title || project.id) + " – Hanseo Kim";
+      const rawId = String(project.id || "").normalize("NFC");
+      const plainId = rawId.startsWith("_") ? rawId.slice(1) : rawId;
+      let pageTitle = project.title || project.id || "";
+      let titleMatch = plainId.match(/^(.+)_(\d{4}(?:\s*[-–—]\s*\d{4})?)$/u);
+      if (titleMatch && !/^\d{4}(?:\s*[-–—]\s*\d{4})?$/.test(titleMatch[1].trim())) {
+        pageTitle = titleMatch[1].trim() || pageTitle;
+      } else {
+        titleMatch = plainId.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+        if (titleMatch) pageTitle = titleMatch[2].trim() || pageTitle;
+      }
+      document.title = pageTitle + " – Hanseo Kim";
       setActive(
         window.HanseoGallery.open(view, project, {
           layout: route.name === "books" ? "prints" : project.layout || "scatter",

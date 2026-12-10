@@ -13,6 +13,8 @@ const {
   WEB,
   RECENT_LIGHT_DIR,
   RECENT_DARK_DIR,
+  BOOKS_DIR,
+  BOOKS_JSON,
   COLLECTIONS_URL_LIGHT,
   COLLECTIONS_URL_DARK,
 } = require("./paths");
@@ -348,12 +350,169 @@ async function generateCollectionImagesJson(collectionId, photoOrder = "asc", th
   return { count: images.length, background: backgroundFile };
 }
 
+async function loadBooksJson() {
+  try {
+    const raw = await fs.readFile(BOOKS_JSON, "utf8");
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveBooksJson(list) {
+  await fs.mkdir(WEB, { recursive: true });
+  await fs.writeFile(BOOKS_JSON, JSON.stringify(list, null, 2) + "\n", "utf8");
+}
+
+async function ensureNfcBookDirs() {
+  try {
+    const entries = await fs.readdir(BOOKS_DIR, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      const nfc = canon(entry.name);
+      if (entry.name === nfc) continue;
+      const from = path.join(BOOKS_DIR, entry.name);
+      const to = path.join(BOOKS_DIR, nfc);
+      const tmp = path.join(BOOKS_DIR, `.nfc-tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+      try {
+        await fs.rename(from, tmp);
+        await fs.rename(tmp, to);
+        console.log(`🔤 북 폴더명 NFC 정규화: ${entry.name} → ${nfc}`);
+      } catch (err) {
+        try {
+          await fs.rename(tmp, from);
+        } catch {
+          // ignore rollback errors
+        }
+        console.error(`❌ 북 폴더명 NFC 정규화 실패 (${entry.name}):`, err.message);
+      }
+    }
+  } catch {
+    // books folder may be missing
+  }
+}
+
+async function getBookDirs() {
+  await ensureNfcBookDirs();
+  try {
+    const entries = await fs.readdir(BOOKS_DIR, { withFileTypes: true });
+    return entries
+      .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+      .map((e) => canon(e.name));
+  } catch {
+    return [];
+  }
+}
+
+async function folderCreatedIso(dir) {
+  try {
+    const stat = await fs.stat(dir);
+    const ms = createdMsFromStat(stat) || Date.now();
+    return new Date(ms).toISOString();
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
+/** Persist book folder createdAt once so edits/renames do not reshuffle the books page. */
+async function syncBooksJson() {
+  const bookDirs = await getBookDirs();
+  let books = await loadBooksJson();
+  const byId = new Map(books.map((b) => [b.id, b]));
+  const renameFrom = detectRenames(
+    books.map((b) => b.id),
+    bookDirs
+  );
+  let changed = false;
+
+  for (const [newId, oldId] of renameFrom) {
+    const prev = entryForFolder(byId, oldId, null) || byId.get(oldId);
+    if (!prev) continue;
+    byId.delete(oldId);
+    byId.delete(canon(oldId));
+    const parsed = parseCollectionFolderName(newId);
+    byId.set(newId, {
+      ...prev,
+      id: newId,
+      name: parsed.title || prev.name || newId,
+      ...(parsed.year ? { year: parsed.year } : {}),
+    });
+    if (!parsed.year) delete byId.get(newId).year;
+    changed = true;
+    console.log(`📘 북 이름 변경: ${oldId} → ${newId}`);
+  }
+
+  const folderKeys = new Set(bookDirs.map((id) => canon(id)));
+  const kept = [...byId.values()].filter((b) => folderKeys.has(canon(b.id)));
+  if (kept.length !== byId.size) {
+    byId.clear();
+    kept.forEach((b) => byId.set(b.id, b));
+    changed = true;
+    console.log("📘 삭제된 북 폴더 반영 (books.json 정리)");
+  }
+
+  for (const id of bookDirs) {
+    const existing = entryForFolder(byId, id, renameFrom);
+    if (existing && existing.createdAt) {
+      if (!byId.has(id)) byId.set(id, { ...existing, id });
+      const parsed = parseCollectionFolderName(id);
+      const entry = byId.get(id);
+      entry.name = parsed.title || entry.name || id;
+      if (parsed.year) entry.year = parsed.year;
+      else delete entry.year;
+      continue;
+    }
+    const parsed = parseCollectionFolderName(id);
+    const createdAt = (existing && existing.createdAt) || (await folderCreatedIso(path.join(BOOKS_DIR, id)));
+    byId.set(id, {
+      id,
+      name: parsed.title || id,
+      createdAt,
+      ...(parsed.year ? { year: parsed.year } : {}),
+    });
+    changed = true;
+    console.log(`📘 새 북 추가: ${id}`);
+  }
+
+  const ordered = [];
+  for (const id of bookDirs) {
+    const b = entryForFolder(byId, id, renameFrom) || byId.get(id);
+    const parsed = parseCollectionFolderName(id);
+    const createdAt = (b && b.createdAt) || (await folderCreatedIso(path.join(BOOKS_DIR, id)));
+    const entry = {
+      id,
+      name: parsed.title || (b && b.name) || id,
+      createdAt,
+    };
+    if (parsed.year) entry.year = parsed.year;
+    byId.set(id, entry);
+    ordered.push(entry);
+  }
+  ordered.sort((a, b) => {
+    const aPrefix = a.id.startsWith(TOP_COLLECTION_PREFIX);
+    const bPrefix = b.id.startsWith(TOP_COLLECTION_PREFIX);
+    if (aPrefix !== bPrefix) return aPrefix ? -1 : 1;
+    return createdMsFromIso(b.createdAt) - createdMsFromIso(a.createdAt);
+  });
+
+  const prev = JSON.stringify(books);
+  const next = JSON.stringify(ordered);
+  if (prev !== next) {
+    await saveBooksJson(ordered);
+    changed = true;
+    console.log("📘 books.json 갱신 (생성일 기준 순서 고정)");
+  }
+  return changed;
+}
+
 async function runSync() {
   process.chdir(ROOT);
   console.log("📷 collections 동기화\n");
   console.log("   작업 폴더:", ROOT, "\n");
 
   let changed = false;
+  if (await syncBooksJson()) changed = true;
 
   const collectionDirs = await getCollectionDirs();
   let collections = await loadCollectionsJson();
@@ -422,7 +581,7 @@ async function runSync() {
     const entry = {
       ...c,
       id,
-      // Keep display name in sync with `년도_컬렉션` folders; id stays the full folder name.
+      // Keep display name in sync with `컬렉션_년도` folders; id stays the full folder name.
       name: parsedName.title || (c && c.name) || id,
       path: `collection.html?collection=${encodeURIComponent(id)}`,
       photoOrder: photoOrderForCollection(c, newIds.has(id) && !renameFrom.has(id)),

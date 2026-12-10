@@ -12,3 +12,11 @@ The homepage photo list is ordered by folder **creation date, newest at the top*
 - Do not sort by modified date, last sync, or last rename.
 - Inside a folder, photos are numeric ascending (`1`, `2`, `10`). Smaller numbers come first.
 - `source/tools/sync-local.js` writes `createdAt` into `source/web/collections.json` and sorts by it. Do not overwrite `createdAt` once set.
+
+# Books and printed work order
+
+Books use the same rule via `source/web/books.json` (not `collections.json`).
+
+- Order by stored `createdAt`, newest first; seed once from folder birthtime.
+- Renaming `shizuoka` → `shizuoka_2025` must keep `createdAt`.
+- Do not reorder books by file edits, sync, or mtime.
