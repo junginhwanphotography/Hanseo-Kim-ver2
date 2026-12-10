@@ -2,16 +2,19 @@
   width: calc(100% - 12vw);
   /* Drop the list start to where paris to rome used to sit (≈2 rows lower). */
   margin: calc(48px + 2 * (14px * 1.4 + 11px)) 0 88px 7vw;
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 1.75rem;
+  row-gap: 11px;
+  align-items: start;
 }
 
 .recent-row {
   display: grid;
-  grid-template-columns: minmax(160px, 28vw) minmax(0, 1fr);
-  column-gap: 18px;
-  align-items: start;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-column: 1 / -1;
+  column-gap: 1.75rem;
+  align-items: baseline;
   color: #111111;
   font-size: 14px;
   font-weight: 300;
@@ -19,8 +22,35 @@
   text-decoration: none;
 }
 
+@supports (grid-template-columns: subgrid) {
+  .recent-row {
+    grid-template-columns: subgrid;
+  }
+}
+
 .recent-row.is-spaced-top {
   margin-top: 2.5rem;
+}
+
+.recent-year {
+  color: #9a9a9a;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 0.92em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.recent-year:empty {
+  /* Keep the year column for subgrid alignment; hide the glyph. */
+  visibility: hidden;
+}
+
+.recent-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .recent-text {
@@ -96,11 +126,12 @@
   .recent-list {
     width: calc(100% - 36px);
     margin: calc(56px + 1 * (14px * 1.4 + 11px)) 18px 64px;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 0.9rem;
   }
 
   .recent-row {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 2px;
+    column-gap: 0.9rem;
   }
 
   .recent-preview {
@@ -109,16 +140,18 @@
   }
 }
 
+html.is-dark .recent-row {
+  color: #00ff41;
+}
 
-  html.is-dark .recent-row {
-    color: #00ff41;
-  }
+html.is-dark .recent-year {
+  color: #1f9a45;
+}
 
-  html.is-dark .recent-text {
-    color: #1f9a45;
-  }
+html.is-dark .recent-text {
+  color: #1f9a45;
+}
 
-  html.is-dark .recent-row:hover .recent-title {
-    color: #66ff99;
-  }
-
+html.is-dark .recent-row:hover .recent-title {
+  color: #66ff99;
+}

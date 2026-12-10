@@ -9,7 +9,7 @@ const {
   COLLECTIONS_URL_LIGHT,
   COLLECTIONS_URL_DARK,
 } = require("./paths");
-const { comparePhotoNames } = require("./photo-name");
+const { comparePhotoNames, parseCollectionFolderName } = require("./photo-name");
 
 const IMAGE_EXT = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp"]);
 
@@ -103,10 +103,13 @@ function listProjects(dir, urlPrefix, createdIndex) {
       const images = listImages(folder).map(
         (name) => `${urlPrefix}/${encodeURIComponent(id)}/${encodeURIComponent(name)}`
       );
+      const fromFolder = parseCollectionFolderName(id);
+      // Year/title come only from the folder name (`2025_Title`). Never invent a year
+      // from createdAt or project.txt — no prefix means name only.
       return {
         id,
-        year: (meta && meta.year) || (created ? String(new Date(created).getFullYear()) : ""),
-        title: (meta && meta.title) || id,
+        year: fromFolder.year,
+        title: fromFolder.title || id,
         text: (meta && meta.text) || "",
         created,
         order: record ? record.order : Number.MAX_SAFE_INTEGER,

@@ -29,7 +29,7 @@ const {
 } = require("./optimize-photos");
 const { buildAllWall } = require("./build-all-wall");
 const { buildGridThumbs } = require("./build-grid-thumbs");
-const { comparePhotoNames } = require("./photo-name");
+const { comparePhotoNames, parseCollectionFolderName } = require("./photo-name");
 const IMAGE_EXT = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"];
 /** 맨 위에 간격을 두는 컬렉션: 폴더 이름이 이 문자로 시작 */
 const TOP_COLLECTION_PREFIX = "_";
@@ -37,7 +37,8 @@ const TOP_COLLECTION_PREFIX = "_";
 const COLLECTION_LAYOUT = "scatter";
 
 function isLayoutTestCollection(id) {
-  return /^레이아웃 테스트[1-6]$/.test(canon(id));
+  const title = parseCollectionFolderName(canon(id)).title;
+  return /^레이아웃 테스트[1-6]$/.test(title);
 }
 
 /** Stable seed so each collection's scatter pack differs; set once, never re-roll on file edits. */
@@ -211,7 +212,20 @@ function detectRenames(oldIds, newIds) {
   const map = new Map();
   if (removed.length === 1 && added.length === 1) {
     map.set(added[0], removed[0]);
+    return map;
   }
+  // Several renames at once, e.g. 영월 → 2019_영월: match by title after year_ prefix.
+  const used = new Set();
+  added.forEach((add) => {
+    const parsed = parseCollectionFolderName(add);
+    if (!parsed.year || !parsed.title) return;
+    const hits = removed.filter(
+      (old) => !used.has(old) && canon(parseCollectionFolderName(old).title) === canon(parsed.title)
+    );
+    if (hits.length !== 1) return;
+    map.set(add, hits[0]);
+    used.add(hits[0]);
+  });
   return map;
 }
 
@@ -349,12 +363,30 @@ async function runSync() {
     collectionDirs
   );
 
+  // Apply year_/rename map first so createdAt survives. Dropping old ids before this
+  // made `2019_영월` look brand new and broke ordering.
+  for (const [newId, oldId] of renameFrom) {
+    const prev = entryForFolder(byId, oldId, null) || byId.get(oldId);
+    if (!prev) continue;
+    byId.delete(oldId);
+    byId.delete(canon(oldId));
+    const parsed = parseCollectionFolderName(newId);
+    byId.set(newId, {
+      ...prev,
+      id: newId,
+      name: parsed.title || prev.name || newId,
+      path: `collection.html?collection=${encodeURIComponent(newId)}`,
+      ...(parsed.year ? { year: parsed.year } : {}),
+    });
+    changed = true;
+    console.log(`📁 컬렉션 이름 변경: ${oldId} → ${newId}`);
+  }
+
   const folderKeys = new Set(collectionDirs.map((id) => canon(id)));
-  const kept = collections.filter((c) => folderKeys.has(canon(c.id)));
-  if (kept.length !== collections.length) {
-    collections = kept;
+  const kept = [...byId.values()].filter((c) => folderKeys.has(canon(c.id)));
+  if (kept.length !== byId.size) {
     byId.clear();
-    collections.forEach((c) => byId.set(c.id, c));
+    kept.forEach((c) => byId.set(c.id, c));
     changed = true;
     console.log("📁 삭제된 컬렉션 폴더 반영 (collections.json 정리)");
   }
@@ -362,22 +394,22 @@ async function runSync() {
   const newIds = new Set();
   for (const id of collectionDirs) {
     const existing = entryForFolder(byId, id, renameFrom);
-    if (existing && existing.createdAt) continue;
-    const oldId = renameFrom.get(id);
+    if (existing && existing.createdAt) {
+      if (!byId.has(id)) byId.set(id, { ...existing, id });
+      continue;
+    }
     newIds.add(id);
+    const parsed = parseCollectionFolderName(id);
     byId.set(id, {
       id,
-      name: id,
+      name: parsed.title || id,
       path: `collection.html?collection=${encodeURIComponent(id)}`,
       photoOrder: "asc",
       createdAt: (existing && existing.createdAt) || new Date().toISOString(),
+      ...(parsed.year ? { year: parsed.year } : {}),
     });
     changed = true;
-    if (oldId) {
-      console.log(`📁 컬렉션 이름 변경: ${oldId} → ${id}`);
-    } else {
-      console.log(`📁 새 컬렉션 추가: ${id}`);
-    }
+    console.log(`📁 새 컬렉션 추가: ${id}`);
   }
 
   // 한 번 기록한 createdAt만 순서를 정한다. 폴더 생성일·수정일·배포 시각은 쓰지 않는다.
@@ -386,14 +418,18 @@ async function runSync() {
   for (const id of collectionDirs) {
     const c = entryForFolder(byId, id, renameFrom);
     const createdAt = (c && c.createdAt) || new Date().toISOString();
+    const parsedName = parseCollectionFolderName(id);
     const entry = {
       ...c,
       id,
-      name: (c && c.name) || id,
+      // Keep display name in sync with `년도_컬렉션` folders; id stays the full folder name.
+      name: parsedName.title || (c && c.name) || id,
       path: `collection.html?collection=${encodeURIComponent(id)}`,
       photoOrder: photoOrderForCollection(c, newIds.has(id) && !renameFrom.has(id)),
       createdAt,
     };
+    if (parsedName.year) entry.year = parsedName.year;
+    else delete entry.year;
     if (isLayoutTestCollection(id)) {
       delete entry.layout;
       delete entry.layoutSeed;

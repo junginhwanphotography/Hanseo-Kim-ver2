@@ -753,9 +753,17 @@
         }
       }
 
-      // 컬렉션 제목 표시: 폴더명(id)과 동일, _ 로 시작하면 _ 만 제거
+      // 컬렉션 제목: `2025_Title` → Title. `_` pin prefix만 있으면 제거.
       function displayName(id) {
-        return id && id.startsWith("_") ? id.slice(1) : (id || "");
+        const raw = String(id || "").normalize("NFC");
+        const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+        if (match) return match[2].trim() || raw;
+        return raw.startsWith("_") ? raw.slice(1) : raw;
+      }
+      function displayYear(id) {
+        const raw = String(id || "").normalize("NFC");
+        const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+        return match ? match[1].replace(/\s*[-–—]\s*/g, "-") : "";
       }
       function setHeadMeta(attr, key, value) {
         const selector = attr === "property" ? `meta[property="${key}"]` : `meta[name="${key}"]`;
@@ -800,18 +808,33 @@
           return;
         }
         let name = displayName(collectionId);
+        let year = displayYear(collectionId);
         try {
           const res = await fetch("collections.json", { cache: "no-store" });
           if (res.ok) {
             const collections = await res.json();
             const c = Array.isArray(collections) && collections.find((x) => x.id === collectionId);
-            name = c ? displayName(c.id) : displayName(collectionId);
+            if (c) {
+              name = c.name || displayName(c.id);
+              year = c.year || displayYear(c.id);
+            }
           }
         } catch (e) {
           name = displayName(collectionId);
+          year = displayYear(collectionId);
         }
-        if (titleEl) titleEl.textContent = name;
-        applyCollectionSeo(name);
+        if (titleEl) {
+          titleEl.textContent = "";
+          if (year) {
+            const yearEl = document.createElement("span");
+            yearEl.className = "collection-year";
+            yearEl.textContent = year;
+            titleEl.append(yearEl, document.createTextNode(" " + name));
+          } else {
+            titleEl.textContent = name;
+          }
+        }
+        applyCollectionSeo(year ? year + " " + name : name);
       }
 
       // 터치 스와이프 감지

@@ -1,4 +1,11 @@
 (function () {
+  function collectionTitleOf(id) {
+    const raw = String(id || "").normalize("NFC").trim();
+    const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+    if (match) return match[2].trim() || raw;
+    return raw.startsWith("_") ? raw.slice(1) : raw;
+  }
+
   function makeBackLink(href, label) {
     const link = document.createElement("a");
     link.className = "section-back";
@@ -194,8 +201,13 @@
     const label = document.createElement("p");
     label.className = "project-label";
     label.append(document.createTextNode(project.title || project.id || ""));
-    label.append(document.createElement("br"));
-    label.append(document.createTextNode(project.year || ""));
+    if (project.year) {
+      label.append(document.createElement("br"));
+      const year = document.createElement("span");
+      year.className = "project-year";
+      year.textContent = project.year;
+      label.append(year);
+    }
     const mosaic = document.createElement("div");
     mosaic.className = "mosaic";
     const ratioHints = Object.create(null);
@@ -814,11 +826,11 @@
     }
 
     function layoutDesktop(width, columns = 3) {
-      const collectionId = String(project.id || "").normalize("NFC");
+      const collectionTitle = collectionTitleOf(project.id);
       const gutter =
-        collectionId === "레이아웃 테스트3"
+        collectionTitle === "레이아웃 테스트3"
           ? 3
-          : collectionId === "레이아웃 테스트2"
+          : collectionTitle === "레이아웃 테스트2"
             ? 6
             : 10;
       const base = Math.floor((width - gutter * (columns - 1)) / columns);
@@ -837,30 +849,30 @@
     function layout() {
       const width = mosaic.clientWidth;
       if (width < 20 || !items.length) return;
-      const collectionId = String(project.id || "").normalize("NFC");
-      // 레이아웃 테스트1–6 keep their fixed experimental layouts.
-      if (collectionId === "레이아웃 테스트1") {
+      const collectionTitle = collectionTitleOf(project.id);
+      // 레이아웃 테스트1–6 keep their fixed experimental layouts (year_ prefix allowed).
+      if (collectionTitle === "레이아웃 테스트1") {
         if (width < 720) layoutMobile(width);
         else layoutDesktop(width, 3);
         return;
       }
-      if (collectionId === "레이아웃 테스트2") {
+      if (collectionTitle === "레이아웃 테스트2") {
         layoutDesktop(width, 2);
         return;
       }
-      if (collectionId === "레이아웃 테스트3") {
+      if (collectionTitle === "레이아웃 테스트3") {
         layoutDesktop(width, 3);
         return;
       }
-      if (collectionId === "레이아웃 테스트4") {
+      if (collectionTitle === "레이아웃 테스트4") {
         if (!applyHomeLayout(width)) layoutScatter(width);
         return;
       }
-      if (collectionId === "레이아웃 테스트5") {
+      if (collectionTitle === "레이아웃 테스트5") {
         layoutMagnetWall(width);
         return;
       }
-      if (collectionId === "레이아웃 테스트6") {
+      if (collectionTitle === "레이아웃 테스트6") {
         layoutBlockPack(width);
         return;
       }

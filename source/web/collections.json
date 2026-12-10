@@ -9,22 +9,24 @@
     "layoutSeed": 1313461654
   },
   {
-    "id": "영월",
+    "id": "2019_영월",
     "name": "영월",
-    "path": "collection.html?collection=%EC%98%81%EC%9B%94",
+    "path": "collection.html?collection=2019_%EC%98%81%EC%9B%94",
     "photoOrder": "asc",
     "createdAt": "2026-11-17T08:45:02.672Z",
     "layout": "scatter",
-    "layoutSeed": 2670146110
+    "layoutSeed": 2670146110,
+    "year": "2019"
   },
   {
-    "id": "바닥을 기어다니며",
+    "id": "2020_바닥을 기어다니며",
     "name": "바닥을 기어다니며",
-    "path": "collection.html?collection=%EB%B0%94%EB%8B%A5%EC%9D%84%20%EA%B8%B0%EC%96%B4%EB%8B%A4%EB%8B%88%EB%A9%B0",
+    "path": "collection.html?collection=2020_%EB%B0%94%EB%8B%A5%EC%9D%84%20%EA%B8%B0%EC%96%B4%EB%8B%A4%EB%8B%88%EB%A9%B0",
     "photoOrder": "asc",
     "createdAt": "2026-11-17T07:03:41.762Z",
     "layout": "scatter",
-    "layoutSeed": 1105672848
+    "layoutSeed": 1105672848,
+    "year": "2020"
   },
   {
     "id": "paris to rome",
@@ -72,11 +74,12 @@
     "layoutSeed": 3914397447
   },
   {
-    "id": "레이아웃 테스트1",
+    "id": "2024_레이아웃 테스트1",
     "name": "레이아웃 테스트1",
-    "path": "collection.html?collection=%EB%A0%88%EC%9D%B4%EC%95%84%EC%9B%83%20%ED%85%8C%EC%8A%A4%ED%8A%B81",
+    "path": "collection.html?collection=2024_%EB%A0%88%EC%9D%B4%EC%95%84%EC%9B%83%20%ED%85%8C%EC%8A%A4%ED%8A%B81",
     "photoOrder": "asc",
-    "createdAt": "2026-03-03T12:00:00.000Z"
+    "createdAt": "2026-03-03T12:00:00.000Z",
+    "year": "2024"
   },
   {
     "id": "레이아웃 테스트2",
@@ -107,10 +110,11 @@
     "createdAt": "2026-02-27T12:00:00.000Z"
   },
   {
-    "id": "레이아웃 테스트6",
+    "id": "2015_레이아웃 테스트6",
     "name": "레이아웃 테스트6",
-    "path": "collection.html?collection=%EB%A0%88%EC%9D%B4%EC%95%84%EC%9B%83%20%ED%85%8C%EC%8A%A4%ED%8A%B86",
+    "path": "collection.html?collection=2015_%EB%A0%88%EC%9D%B4%EC%95%84%EC%9B%83%20%ED%85%8C%EC%8A%A4%ED%8A%B86",
     "photoOrder": "asc",
-    "createdAt": "2026-02-26T12:00:00.000Z"
+    "createdAt": "2026-02-26T12:00:00.000Z",
+    "year": "2015"
   }
 ]

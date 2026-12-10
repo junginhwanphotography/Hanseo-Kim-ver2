@@ -1,4 +1,20 @@
 (function () {
+  /** Folder `2019_영월` → year + title. No prefix → title only. Never invent a year. */
+  function partsFromId(id) {
+    const raw = String(id || "").normalize("NFC").trim();
+    const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+    if (match) {
+      return {
+        year: match[1].replace(/\s*[-–—]\s*/g, "-"),
+        title: match[2].trim() || raw,
+      };
+    }
+    return {
+      year: "",
+      title: raw.startsWith("_") ? raw.slice(1) : raw,
+    };
+  }
+
   function list(root, projects) {
     root.replaceChildren();
     if (!projects.length) {
@@ -39,24 +55,40 @@
     let sawLayoutTest = false;
     projects.forEach((project) => {
       const id = String(project.id || "").normalize("NFC");
-      const isLayoutTest = /^레이아웃 테스트\d/.test(id);
+      const parts = partsFromId(id);
+      const isLayoutTest = /^레이아웃 테스트\d/.test(parts.title);
       const row = document.createElement("a");
       row.className = "recent-row";
+      if (parts.year) row.classList.add("has-year");
       if (isLayoutTest && !sawLayoutTest) {
         row.classList.add("is-spaced-top");
         sawLayoutTest = true;
       }
-      if (id === "레이아웃 테스트4") {
+      if (parts.title === "레이아웃 테스트4" || id === "레이아웃 테스트4") {
         row.classList.add("is-spaced-top");
       }
       row.href = "#photographs/" + encodeURIComponent(project.id);
+
+      const year = document.createElement("span");
+      year.className = "recent-year";
+      if (parts.year) year.textContent = parts.year;
+
+      const main = document.createElement("span");
+      main.className = "recent-main";
       const title = document.createElement("span");
       title.className = "recent-title";
-      title.textContent = project.title || project.id;
-      const text = document.createElement("span");
-      text.className = "recent-text";
-      text.textContent = project.text || "";
-      row.append(title, text);
+      title.textContent = parts.title || id;
+      main.appendChild(title);
+      if (project.text) {
+        const text = document.createElement("span");
+        text.className = "recent-text";
+        text.textContent = project.text;
+        main.appendChild(text);
+      }
+      const label = [parts.year, parts.title || id].filter(Boolean).join(" ");
+      if (label) row.setAttribute("aria-label", label);
+      row.append(year, main);
+
       const dark = document.documentElement.classList.contains("is-dark");
       const themed =
         (dark ? project.imagesDark : project.imagesLight) ||

@@ -242,6 +242,13 @@ body.collection-page.has-collection-bg.collection-shizuoka::after {
   white-space: nowrap;
 }
 
+.collection-year {
+  color: #9a9a9a;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
 body.collection-all .collection-title {
   display: none;
 }

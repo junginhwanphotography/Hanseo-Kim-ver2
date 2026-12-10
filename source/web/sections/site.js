@@ -180,17 +180,23 @@
     const root = dark ? "photographs_dark/" : "photographs_light/";
     // Pin layout tests 6→4 to the top of the home scatter; leave photographs menu order alone.
     const pin = ["레이아웃 테스트6", "레이아웃 테스트5", "레이아웃 테스트4"];
-    const byId = new Map();
+    function titleOf(project) {
+      const raw = String((project && project.id) || "").normalize("NFC");
+      const match = raw.match(/^_?(\d{4}(?:\s*[-–—]\s*\d{4})?)_(.+)$/u);
+      if (match) return match[2].trim() || raw;
+      return raw.startsWith("_") ? raw.slice(1) : raw;
+    }
+    const byTitle = new Map();
     (projects || []).forEach((project) => {
-      byId.set(String(project.id || "").normalize("NFC"), project);
+      byTitle.set(titleOf(project), project);
     });
     const ordered = [];
     const seen = new Set();
-    pin.forEach((id) => {
-      const project = byId.get(id);
+    pin.forEach((title) => {
+      const project = byTitle.get(title);
       if (project) {
         ordered.push(project);
-        seen.add(id);
+        seen.add(String(project.id || "").normalize("NFC"));
       }
     });
     (projects || []).forEach((project) => {
@@ -200,17 +206,18 @@
     const images = [];
     ordered.forEach((project) => {
       const id = String(project.id || "").normalize("NFC");
+      const pinned = pin.indexOf(titleOf(project)) !== -1;
       const preferred = dark ? project.imagesDark : project.imagesLight;
       let list =
         preferred && preferred.length
           ? preferred.slice()
           : (project.images || []).filter((src) => String(src).indexOf(root) !== -1);
       // Tests 4–6 live only under photographs_dark — still show them on the home scatter.
-      if (!list.length && pin.indexOf(id) !== -1) {
+      if (!list.length && pinned) {
         list = (project.imagesDark || project.images || []).slice();
       }
       list.forEach((src) => {
-        if (pin.indexOf(id) !== -1 || String(src).indexOf(root) !== -1) images.push(src);
+        if (pinned || String(src).indexOf(root) !== -1) images.push(src);
       });
     });
     return window.HanseoGallery.open(

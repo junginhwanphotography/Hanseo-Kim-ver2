@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { WEB, RECENT_LIGHT_DIR, RECENT_DARK_DIR, BOOKS_DIR } = require("./paths");
 const { packScatter } = require("./scatter-pack");
-const { comparePhotoNames } = require("./photo-name");
+const { comparePhotoNames, parseCollectionFolderName } = require("./photo-name");
 
 const MOSAIC_WIDTH = 960;
 const MOSAIC_QUALITY = 84;
@@ -204,6 +204,10 @@ function thumbUrl(id, filename, kind) {
   return "thumbs/" + id + "/" + file + "?v=" + THUMB_VERSION;
 }
 
+function isHomePinId(id) {
+  return HOME_PIN.indexOf(parseCollectionFolderName(id).title) !== -1;
+}
+
 function collectionOrder() {
   let cols = [];
   try {
@@ -211,10 +215,18 @@ function collectionOrder() {
   } catch {
     cols = [];
   }
+  const byTitle = new Map();
+  cols.forEach((col) => {
+    const id = nfc(col && col.id);
+    if (!id) return;
+    byTitle.set(parseCollectionFolderName(id).title, id);
+  });
+  const pinned = HOME_PIN.map((title) => byTitle.get(title)).filter(Boolean);
+  const pinnedSet = new Set(pinned);
   const rest = cols
     .map((col) => nfc(col && col.id))
-    .filter((id) => id && id.charAt(0) !== "_" && HOME_PIN.indexOf(id) === -1);
-  return HOME_PIN.concat(rest);
+    .filter((id) => id && id.charAt(0) !== "_" && !pinnedSet.has(id) && !isHomePinId(id));
+  return pinned.concat(rest);
 }
 
 function homeImagePaths(theme, lightMap, darkMap, order) {
@@ -225,7 +237,7 @@ function homeImagePaths(theme, lightMap, darkMap, order) {
     const dark = darkMap.get(id) || [];
     let list = theme === "dark" ? dark : light;
     let folder = root + id + "/";
-    if (!list.length && HOME_PIN.indexOf(id) !== -1) {
+    if (!list.length && isHomePinId(id)) {
       list = dark.length ? dark : light;
       folder = "photographs_dark/" + id + "/";
     }
