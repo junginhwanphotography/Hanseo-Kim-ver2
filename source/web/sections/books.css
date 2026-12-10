@@ -1,11 +1,14 @@
 .books {
-  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 36px;
   width: min(1080px, calc(100% - 64px));
   margin: 36px auto 88px;
 }
 
 .book {
-  position: absolute;
+  position: relative;
+  min-width: 0;
 }
 
 .book-thumb {

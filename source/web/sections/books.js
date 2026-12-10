@@ -93,17 +93,17 @@
       const width = board.clientWidth;
       if (!width) return;
       const columns = columnsFor(width);
-      const gap = width < 680 ? 28 : 36;
-      const colWidth = (width - gap * (columns - 1)) / columns;
-      const heights = Array(columns).fill(0);
+      const gap = width < 680 ? "28px" : "36px";
+      // Row-major grid so createdAt order reads left→right, top→bottom.
+      // (Old masonry packed into the shortest column and scrambled the sequence.)
+      board.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+      board.style.gap = gap;
       items.forEach((item) => {
-        item.style.width = colWidth + "px";
-        const col = heights.indexOf(Math.min.apply(null, heights));
-        item.style.left = col * (colWidth + gap) + "px";
-        item.style.top = heights[col] + "px";
-        heights[col] += item.offsetHeight + gap;
+        item.style.left = "";
+        item.style.top = "";
+        item.style.width = "";
       });
-      board.style.height = Math.max.apply(null, heights) - gap + "px";
+      board.style.height = "";
     }
 
     window.addEventListener("resize", layout);

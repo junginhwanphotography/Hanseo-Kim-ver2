@@ -89,6 +89,12 @@ function storedRecord(index, name) {
   return index.get(name) || index.get(canon(name)) || null;
 }
 
+function isWallBook(id) {
+  return String(id || "")
+    .replace(/^_/, "")
+    .toUpperCase() === "WALL";
+}
+
 function listProjects(dir, urlPrefix, createdIndex) {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -283,9 +289,10 @@ function buildCatalog() {
   return {
     recent: mergeRecent(createdIndex),
     // Books order is fixed by books.json createdAt (folder creation), not mtime.
-    books: listProjects(BOOKS_DIR, "books-and-printed-work", booksIndex).map(
-      ({ created, order, ...project }) => project
-    ),
+    // WALL is a site asset folder, not a book entry.
+    books: listProjects(BOOKS_DIR, "books-and-printed-work", booksIndex)
+      .filter((project) => !isWallBook(project.id))
+      .map(({ created, order, ...project }) => project),
     contact: readContact(),
   };
 }
