@@ -34,7 +34,7 @@ function packScatter(items, options) {
   const gutter = homeMobile ? 8 : 7;
   const fracs = homeMobile
     ? [0.48, 0.38, 0.42, 0.32, 0.5, 0.36, 0.44, 0.3, 0.46, 0.4, 0.34, 0.28]
-    : [0.38, 0.24, 0.3, 0.2, 0.42, 0.26, 0.34, 0.22, 0.46, 0.28, 0.32, 0.18];
+    : [0.36, 0.26, 0.3, 0.22, 0.4, 0.28, 0.32, 0.24, 0.42, 0.28, 0.3, 0.22];
   const placed = [];
   const BAND = 128;
   const bands = Object.create(null);
@@ -42,6 +42,19 @@ function packScatter(items, options) {
   const step = Math.max(homeMobile ? 5 : 6, gutter - (homeMobile ? 2 : 0));
   const boxes = [];
   const shelves = [];
+  let sizeDeck = [];
+  let sizeDeckPos = 0;
+
+  function shuffleSizeDeck(round) {
+    const deck = fracs.slice();
+    for (let i = deck.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(unitRand((0x2f1bbcdc ^ (round * 0x9e3779b9) ^ (i * 0x85ebca6b)) >>> 0) * (i + 1));
+      const tmp = deck[i];
+      deck[i] = deck[j];
+      deck[j] = tmp;
+    }
+    return deck;
+  }
 
   function bandOf(y) {
     return (y / BAND) | 0;
@@ -84,11 +97,21 @@ function packScatter(items, options) {
     const seed = itemSeed(item.key, index);
     const r0 = unitRand(seed);
     const r1 = unitRand(seed ^ 0x9e3779b9);
+    const r2 = unitRand(seed ^ 0x85ebca6b);
     const r3 = unitRand(seed ^ 0xc2b2ae35);
 
-    let frac = fracs[index % fracs.length];
-    // Home mobile: larger tiles so fewer are on-screen while scrolling.
-    if (homeMobile) frac = 0.36 + r0 * 0.28;
+    // Same big/mid/small palette, but deal from a shuffled deck each round of 12.
+    if (!homeMobile && sizeDeckPos >= sizeDeck.length) {
+      sizeDeck = shuffleSizeDeck((index / fracs.length) | 0);
+      sizeDeckPos = 0;
+    }
+    let frac = homeMobile ? 0.36 + r0 * 0.28 : sizeDeck[sizeDeckPos++];
+    if (!homeMobile) {
+      frac *= 0.92 + r0 * 0.16; // about ±8% around the palette value
+      if (r3 > 0.85) {
+        frac = fracs[Math.floor(r1 * fracs.length) % fracs.length] * (0.94 + r2 * 0.12);
+      }
+    }
     let itemW = Math.round(boardW * frac);
     itemW = Math.max(homeMobile ? 132 : 140, Math.min(boardW, itemW));
     const ratio = item.ratio > 0 ? item.ratio : 2 / 3;
@@ -127,7 +150,7 @@ function packScatter(items, options) {
       return null;
     }
 
-    // Prefer existing horizontal shelves so neighbors share the exact same top.
+    // Prefer existing shelves so neighbors share the exact same top.
     let best = null;
     for (let s = shelves.length - 1; s >= 0 && !best; s -= 1) {
       best = fitOnTop(shelves[s]);
@@ -140,7 +163,7 @@ function packScatter(items, options) {
 
     const rotate = homeMobile
       ? r0 * 7.2 - 3.6 + (r3 * 1.4 - 0.7)
-      : ((index % 7) - 3) * (homeMobile ? 1.05 : 1.15);
+      : ((index % 7) - 3) * 1.15;
     const right = best.left + itemW;
     const bottom = best.top + itemH;
     addPlaced({ left: best.left, top: best.top, right, bottom });

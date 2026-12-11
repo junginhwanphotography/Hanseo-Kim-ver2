@@ -343,13 +343,15 @@
       const gutter = narrow ? 8 : 7;
       const fracs = narrow
         ? [0.48, 0.38, 0.42, 0.32, 0.5, 0.36, 0.44, 0.3, 0.46, 0.4, 0.34, 0.28]
-        : [0.38, 0.24, 0.3, 0.2, 0.42, 0.26, 0.34, 0.22, 0.46, 0.28, 0.32, 0.18];
+        : [0.36, 0.26, 0.3, 0.22, 0.4, 0.28, 0.32, 0.24, 0.42, 0.28, 0.3, 0.22];
       const placed = [];
       const BAND = 128;
       const bands = Object.create(null);
       let maxBottom = 0;
       const step = Math.max(narrow ? 5 : 6, gutter - (narrow ? 2 : 0));
       const shelves = [];
+      let sizeDeck = [];
+      let sizeDeckPos = 0;
 
       function bandOf(y) {
         return (y / BAND) | 0;
@@ -395,6 +397,20 @@
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       }
 
+      function shuffleSizeDeck(round) {
+        const deck = fracs.slice();
+        for (let i = deck.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(
+            unitRand((0x2f1bbcdc ^ (round * 0x9e3779b9) ^ (i * 0x85ebca6b) ^ collectionSeed) >>> 0) *
+              (i + 1)
+          );
+          const tmp = deck[i];
+          deck[i] = deck[j];
+          deck[j] = tmp;
+        }
+        return deck;
+      }
+
       function itemSeed(item, index) {
         const key = String(item.src || item.key || index);
         let h = 2166136261 ^ (index * 2654435761) ^ collectionSeed;
@@ -409,16 +425,25 @@
         const seed = itemSeed(item, index);
         const r0 = unitRand(seed);
         const r1 = unitRand(seed ^ 0x9e3779b9);
+        const r2 = unitRand(seed ^ 0x85ebca6b);
         const r3 = unitRand(seed ^ 0xc2b2ae35);
 
-        let frac = fracs[index % fracs.length];
+        // Classic palette, shuffled each round of 12, then light jitter (desktop).
+        let frac;
         if (isScatterHome && narrow) {
-          // Home mobile: larger tiles so fewer load in view while scrolling.
           frac = 0.36 + r0 * 0.28;
         } else if (homeMobile) {
           frac = 0.26 + r0 * 0.28;
-        } else if (collectionSeed) {
-          frac = fracs[Math.floor(r0 * fracs.length) % fracs.length];
+        } else {
+          if (sizeDeckPos >= sizeDeck.length) {
+            sizeDeck = shuffleSizeDeck((index / fracs.length) | 0);
+            sizeDeckPos = 0;
+          }
+          frac = sizeDeck[sizeDeckPos++];
+          frac *= 0.92 + r0 * 0.16;
+          if (r3 > 0.85) {
+            frac = fracs[Math.floor(r1 * fracs.length) % fracs.length] * (0.94 + r2 * 0.12);
+          }
         }
         let itemW = Math.round(boardW * frac);
         itemW = Math.max(narrow ? (isScatterHome ? 132 : 108) : 140, Math.min(boardW, itemW));
