@@ -1,6 +1,9 @@
 /**
  * Pure scatter packing shared by the build (home-layout) and the browser.
  * Coordinates are relative to the inner board (padX is applied by the caller).
+ *
+ * Photos share exact horizontal baselines (shelf tops). Width, X lean, and tilt
+ * stay irregular so the collage still feels scattered — only the rows lock.
  */
 
 function unitRand(seed) {
@@ -38,6 +41,7 @@ function packScatter(items, options) {
   let maxBottom = 0;
   const step = Math.max(homeMobile ? 5 : 6, gutter - (homeMobile ? 2 : 0));
   const boxes = [];
+  const shelves = [];
 
   function bandOf(y) {
     return (y / BAND) | 0;
@@ -80,7 +84,6 @@ function packScatter(items, options) {
     const seed = itemSeed(item.key, index);
     const r0 = unitRand(seed);
     const r1 = unitRand(seed ^ 0x9e3779b9);
-    const r2 = unitRand(seed ^ 0x85ebca6b);
     const r3 = unitRand(seed ^ 0xc2b2ae35);
 
     let frac = fracs[index % fracs.length];
@@ -92,7 +95,6 @@ function packScatter(items, options) {
     const itemH = Math.max(1, Math.round(ratio * itemW));
     const lean = homeMobile ? 0.02 + r1 * 0.9 : index % 2 === 0 ? 0.06 : 0.58;
     const prefer = Math.round(lean * Math.max(1, boardW - itemW));
-    const yJitter = homeMobile ? Math.round((r2 - 0.5) * 18) : 0;
 
     const lefts = [];
     const seenLeft = Object.create(null);
@@ -117,23 +119,25 @@ function packScatter(items, options) {
       for (let i = 0; i < rest.length; i++) lefts.push(rest[i]);
     }
 
-    let best = null;
-    const limit = Math.max(maxBottom + itemH + gutter * 4, itemH + 40);
-    for (let top = 0; top <= limit && !best; top += step) {
+    function fitOnTop(top) {
       for (let o = 0; o < lefts.length; o++) {
         const left = lefts[o];
-        const tryTop = Math.max(0, top + (top === 0 ? 0 : yJitter));
-        if (!collides(left, tryTop, itemW, itemH)) {
-          best = { left, top: tryTop };
-          break;
-        }
-        if (yJitter && !collides(left, top, itemW, itemH)) {
-          best = { left, top };
-          break;
-        }
+        if (!collides(left, top, itemW, itemH)) return { left, top };
       }
+      return null;
     }
-    if (!best) best = { left: 0, top: maxBottom + gutter };
+
+    // Prefer existing horizontal shelves so neighbors share the exact same top.
+    let best = null;
+    for (let s = shelves.length - 1; s >= 0 && !best; s -= 1) {
+      best = fitOnTop(shelves[s]);
+    }
+    if (!best) {
+      const top = shelves.length ? maxBottom + gutter : 0;
+      shelves.push(top);
+      best = fitOnTop(top) || { left: prefer, top };
+    }
+
     const rotate = homeMobile
       ? r0 * 7.2 - 3.6 + (r3 * 1.4 - 0.7)
       : ((index % 7) - 3) * (homeMobile ? 1.05 : 1.15);

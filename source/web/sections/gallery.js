@@ -332,8 +332,7 @@
     }
 
     // Scattered wall collage: irregular sizes, slight tilt, tiny gaps, no overlap.
-    // Mobile sizes follow the 레이아웃 테스트4 phone reference (2–3 across, print-table denseness).
-    // Desktop sizes stay as-is. Home mobile gets seeded size/lean/tilt jitter.
+    // Tops lock to shared horizontal shelves; X lean / size / rotate stay free.
     function layoutScatter(width) {
       const narrow = width < 720;
       const collectionSeed = Number(project.layoutSeed) >>> 0;
@@ -350,6 +349,7 @@
       const bands = Object.create(null);
       let maxBottom = 0;
       const step = Math.max(narrow ? 5 : 6, gutter - (narrow ? 2 : 0));
+      const shelves = [];
 
       function bandOf(y) {
         return (y / BAND) | 0;
@@ -409,7 +409,6 @@
         const seed = itemSeed(item, index);
         const r0 = unitRand(seed);
         const r1 = unitRand(seed ^ 0x9e3779b9);
-        const r2 = unitRand(seed ^ 0x85ebca6b);
         const r3 = unitRand(seed ^ 0xc2b2ae35);
 
         let frac = fracs[index % fracs.length];
@@ -430,9 +429,7 @@
             ? 0.06
             : 0.58;
         const prefer = Math.round(lean * Math.max(1, boardW - itemW));
-        const yJitter = homeMobile ? Math.round((r2 - 0.5) * 18) : collectionSeed ? Math.round((r2 - 0.5) * 10) : 0;
 
-        // Build left candidates once per item (not once per top row).
         const lefts = [];
         const seenLeft = Object.create(null);
         function pushLeft(x) {
@@ -456,25 +453,25 @@
           for (let i = 0; i < rest.length; i++) lefts.push(rest[i]);
         }
 
-        let best = null;
-        const limit = Math.max(maxBottom + itemH + gutter * 4, itemH + 40);
-        for (let top = 0; top <= limit && !best; top += step) {
+        function fitOnTop(top) {
           for (let o = 0; o < lefts.length; o++) {
             const left = lefts[o];
-            const tryTop = Math.max(0, top + (top === 0 ? 0 : yJitter));
-            if (!collides(left, tryTop, itemW, itemH)) {
-              best = { left, top: tryTop };
-              break;
-            }
-            if (yJitter && !collides(left, top, itemW, itemH)) {
-              best = { left, top };
-              break;
-            }
+            if (!collides(left, top, itemW, itemH)) return { left, top };
           }
+          return null;
         }
-        if (!best) best = { left: 0, top: maxBottom + gutter };
-        const absLeft = best.left + padX;
-        placeAt(item, absLeft, best.top, itemW);
+
+        let best = null;
+        for (let s = shelves.length - 1; s >= 0 && !best; s -= 1) {
+          best = fitOnTop(shelves[s]);
+        }
+        if (!best) {
+          const top = shelves.length ? maxBottom + gutter : 0;
+          shelves.push(top);
+          best = fitOnTop(top) || { left: prefer, top };
+        }
+
+        placeAt(item, best.left + padX, best.top, itemW);
         const tilt = homeMobile || collectionSeed
           ? (r0 * 7.2 - 3.6) + (r3 * 1.4 - 0.7)
           : ((index % 7) - 3) * (narrow ? 1.05 : 1.15);
@@ -485,6 +482,7 @@
         addPlaced({ left: best.left, top: best.top, right, bottom });
         if (bottom > maxBottom) maxBottom = bottom;
       });
+
       mosaic.style.height = Math.max(0, maxBottom + gutter + 16) + "px";
     }
 
